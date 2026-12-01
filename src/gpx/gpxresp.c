@@ -566,10 +566,12 @@ static int translate_handler(Gpx *gpx, Tio *tio, char *buffer, size_t length)
                 memset(&tio->bed_tr, 0, sizeof(tio->bed_tr));
             }
             if (tio->waitflag.waitForBotCancel) {
+                // Status 5 is not treated as "still cancelling": Sailfish (e.g.
+                // 7.7) reports 5 ("build sleeping") as its resting state after
+                // an abort and never leaves it, so waiting on it hangs the cancel.
                 switch (tio->sio.response.build.status) {
                     case BUILD_RUNNING:
                     case BUILD_PAUSED:
-                    case BUILD_CANCELLING:
                         break;
                     default:
                         tio->waitflag.waitForBotCancel = 0;
@@ -987,8 +989,10 @@ int gpx_do_wait(Gpx *gpx)
                 struct timespec ts;
 
                 if (tio.secWaitForClearCancel && clock_gettime(CLOCK_MONOTONIC, &ts) == 0) {
-                    if ((tio.secWaitForClearCancel - ts.tv_sec) > 5) {
-                        tio.secWaitForClearCancel = ts.tv_sec;
+                    if ((ts.tv_sec - tio.secWaitForClearCancel) > 5) {
+                        // give up waiting for the bot to confirm the cancel
+                        tio.secWaitForClearCancel = 0;
+                        tio.waitflag.waitForBotCancel = 0;
                         tio.cur = 0;
                         tio_printf(&tio, "// echo: GPX forcing an ok due to timeout waiting for clear_cancel");
                         tio_printf(&tio, "ok");

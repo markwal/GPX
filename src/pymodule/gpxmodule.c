@@ -1,4 +1,5 @@
 #include <Python.h>
+#include <time.h>
 
 #include <ctype.h>
 #include <fcntl.h>
@@ -281,6 +282,17 @@ static PyObject *py_readnext(PyObject *self, PyObject *args)
             if (rval == SUCCESS && !tio->waitflag.waitForEmptyQueue) {
                 if (tio->waitflag.waitForStart || tio->waitflag.waitForBotCancel)
                     rval = get_build_statistics(&gpx);
+                // safety net: don't wait forever for the bot to confirm a cancel
+                if (rval == SUCCESS && tio->waitflag.waitForBotCancel && tio->secWaitForClearCancel) {
+                    struct timespec ts;
+                    if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0 &&
+                            (ts.tv_sec - tio->secWaitForClearCancel) > 10) {
+                        if (gpx.flag.verboseMode)
+                            fprintf(gpx.log, "timed out waiting for bot cancel, clearing waitForBotCancel\n");
+                        tio->waitflag.waitForBotCancel = 0;
+                        tio->secWaitForClearCancel = 0;
+                    }
+                }
                 if (rval == SUCCESS && tio->waitflag.waitForPlatform)
                     rval = is_build_platform_ready(&gpx, 0);
                 if (rval == SUCCESS && tio->waitflag.waitForExtruderA)
