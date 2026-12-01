@@ -7,10 +7,23 @@
 
 # In order to use this script you need to install MingW64 for command line use
 # Under WSL (Windows Subsystem for Linux) Ubuntu (Can be installed from the MS Store)
-# this command installs MingW64: sudo apt install mingw-w64
+# install the cross-compilers, archive tool, and Autotools macros:
+# sudo apt install mingw-w64 zip gettext
 
 # Also, gpx needs to be installed on the machine you're running this script on
 # ie after building the linux version: sudo make install
+
+set -e
+shopt -s nullglob
+
+move_archive() {
+    local archives=( $1 )
+    if [[ ${#archives[@]} -ne 1 ]]; then
+        echo "Expected exactly one archive matching $1, found ${#archives[@]}" >&2
+        return 1
+    fi
+    mv -- "${archives[0]}" ..
+}
 
 echo "------------------------------------------------------------------"
 echo "Linux build first"
@@ -23,10 +36,7 @@ make
 make test
 make install
 make bdist
-archive=`ls gpx*.tar.gz`
-if [[ "${#archive[@]}" == "1" ]]; then
-    mv $archive ..
-fi
+move_archive 'gpx*.tar.gz'
 cd ..
 
 for plat in "win32" "win64"; do
@@ -47,9 +57,6 @@ for plat in "win32" "win64"; do
     ../../configure --enable-maintainer-mode $args
     make
     make bdist
-    archive=`ls gpx*.zip`
-    if [[ "${#archive[@]}" == "1" ]]; then
-        mv $archive ..
-    fi
+    move_archive 'gpx*.zip'
     cd ..
 done
