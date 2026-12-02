@@ -6,6 +6,7 @@ AM_CPPFLAGS = -Wall -Wstrict-prototypes -Wformat -Werror=format-security -DSERIA
 LIBS = $(LIBICONV)
 
 bin_PROGRAMS = gpx
+EXTRA_DIST = tests/test_decompiler.py
 gpx_SOURCES = gpx.c gpx-main.c gpxresp.c ../shared/machine_config.c ../shared/opt.c vector.c vector.h gpx.h winsio.h
 if HAVE_WINDOWS_H
 gpx_SOURCES += winsio.c
@@ -15,6 +16,7 @@ gpx_LDADD = -lm
 if HAVE_PYTHON
 if HAVE_DIFF
 test-local: $(builddir)/gpx$(EXEEXT)
+	$(PYTHON) $(srcdir)/tests/test_decompiler.py
 	$(builddir)/gpx$(EXEEXT) -I -p -m r2x $(srcdir)/tests/lint.gcode $(builddir)/lint.x3g > $(builddir)/lint.log 2>&1
 	$(builddir)/gpx$(EXEEXT) -I -g -p -m r2x $(srcdir)/tests/lint.gcode $(builddir)/lint-g.x3g > $(builddir)/lint-g.log 2>&1
 	$(builddir)/gpx$(EXEEXT) -I -p -m r2x $(srcdir)/tests/issue13.gcode $(builddir)/issue13.x3g > $(builddir)/issue13.log 2>&1

@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 #
 #  s3g-decompiler.py
 #
@@ -139,56 +139,56 @@ def parseToolAction():
     global byteOffset
     packetStr = s3gFile.read(3)
     if len(packetStr) != 3:
-        raise "Error: file appears to be truncated; cannot parse"
+        raise ValueError("Error: file appears to be truncated; cannot parse")
     byteOffset += 3
     (index,command,payload) = struct.unpack("<BBB",packetStr)
     contents = s3gFile.read(payload)
     if len(contents) != payload:
-        raise "Error: file appears to be truncated; cannot parse"
+        raise ValueError("Error: file appears to be truncated; cannot parse")
     byteOffset += payload
     return (index,command,contents)
 
 def printToolAction(tuple):
-    print "(136) Tool %i:" % (tuple[0]),
+    print("(136) Tool %i:" % (tuple[0]), end=' ')
     # command - tuple[1]
     # data - tuple[2]
     (parse, disp) = toolCommandTable[tuple[1]]
     if type(parse) == type(""):
         packetLen = struct.calcsize(parse)
         if len(tuple[2]) != packetLen:
-            raise "Error: file appears to be truncated; cannot parse"
+            raise ValueError("Error: file appears to be truncated; cannot parse")
         parsed = struct.unpack(parse,tuple[2])
     else:
         parsed = parse()
     if type(disp) == type(""):
-        print disp % parsed
+        print(disp % parsed)
 
 def parseToolQuery():
     global s3gFile
     global byteOffset
     packetStr = s3gFile.read(2)
     if len(packetStr) != 2:
-        raise "Error: file appears to be truncated; cannot parse"
+        raise ValueError("Error: file appears to be truncated; cannot parse")
     byteOffset += 2
     (index,command) = struct.unpack("<BB",packetStr)
     try:
         (parse, disp) = toolQueryTable[command]
     except KeyError:
         sys.stdout.write("Tool query not recognized %d\n" % command)
-        return (index,command,"")
+        return (index,command,b"")
     if type(parse) == type(""):
         payloadLen = struct.calcsize(parse)
         if payloadLen > 0:
             contents = s3gFile.read(payloadLen)
-            if len(contents) != payload:
-                print "Error: file appears to be truncated; cannot parse"
-            byteOffset += payload
+            if len(contents) != payloadLen:
+                raise ValueError("Error: file appears to be truncated; cannot parse")
+            byteOffset += payloadLen
         else:
-            contents = ""
+            contents = b""
     return (index,command,contents)
 
 def printToolQuery(tuple):
-    print "(10) Tool %i:" % (tuple[0]),
+    print("(10) Tool %i:" % (tuple[0]), end=' ')
     # command - tuple[1]
     # data - tuple[2]
     try:
@@ -206,27 +206,31 @@ def printToolQuery(tuple):
     else:
         parsed = parse()
     if parsed is None:
-        print disp
+        print(disp)
     elif type(disp) == type(""):
-        print disp % parsed
+        print(disp % parsed)
+
+def readNullTerminated():
+    global byteOffset
+    result = bytearray()
+    while True:
+        c = s3gFile.read(1)
+        if not c:
+            raise ValueError("Error: file appears to be truncated; cannot parse")
+        byteOffset += 1
+        if c == b'\0':
+            return result.decode('latin-1')
+        result.extend(c)
 
 def parseDisplayMessageAction():
     global s3gFile
     global byteOffset
     packetStr = s3gFile.read(4)
     if len(packetStr) < 4:
-        raise "Error: file appears to be truncated; cannot parse"
+        raise ValueError("Error: file appears to be truncated; cannot parse")
     byteOffset += 4
     (options,offsetX,offsetY,timeout) = struct.unpack("<BBBB",packetStr)
-    message = "";
-    while True:
-       c = s3gFile.read(1);
-       byteOffset += 1
-       if c == '\0':
-          break;
-       else:
-          message += c;
-
+    message = readNullTerminated()
     return (options,offsetX,offsetY,timeout,message)
 
 def parseBuildStartNotificationAction():
@@ -234,17 +238,10 @@ def parseBuildStartNotificationAction():
     global byteOffset
     packetStr = s3gFile.read(4)
     if len(packetStr) < 4:
-        raise "Error: file appears to be truncated; cannot parse"
+        raise ValueError("Error: file appears to be truncated; cannot parse")
     byteOffset += 4
     (steps) = struct.unpack("<i",packetStr)
-    buildName = "";
-    while True:
-       c = s3gFile.read(1);
-       byteOffset += 1
-       if c == '\0':
-          break;
-       else:
-          buildName += c;
+    buildName = readNullTerminated()
     return (steps[0],buildName)
 
 def parseFramedData():
@@ -253,11 +250,15 @@ def parseFramedData():
 
     #  Read payload length
     packetStr = s3gFile.read(1)
+    if len(packetStr) != 1:
+        raise ValueError("Error: file appears to be truncated; cannot parse")
     byteOffset += 1
 
     # Read the payload + CRC byte
     (payloadLen) = struct.unpack("<B",packetStr)
     payloadStr = s3gFile.read(payloadLen[0] + 1)
+    if len(payloadStr) != payloadLen[0] + 1:
+        raise ValueError("Error: file appears to be truncated; cannot parse")
 
     # Compute CRC over payload + CRC byte
     # Result should be 0x00
@@ -276,7 +277,7 @@ def parseFramedData():
     # I suppose we could actually return this as a string
     #   and do something to get this printed out on the same line
     if crc != 0:
-        print "*** The CRC fails to match the data in the previous command ***"
+        print("*** The CRC fails to match the data in the previous command ***")
 
     return None
 
@@ -350,7 +351,7 @@ def parseNextCommand(showStart):
     global byteOffset
     commandStr = s3gFile.read(1)
     if len(commandStr) == 0:
-        print "EOF"
+        print("EOF")
         return False
     if showStart:
         if showOffset:
@@ -369,7 +370,7 @@ def parseNextCommand(showStart):
         if packetLen > 0:
             packetData = s3gFile.read(packetLen)
             if len(packetData) != packetLen:
-                raise "Error: file appears to be truncated; cannot parse"
+                raise ValueError("Error: file appears to be truncated; cannot parse")
             byteOffset += packetLen
             parsed = struct.unpack(parse,packetData)
         else:
@@ -378,7 +379,7 @@ def parseNextCommand(showStart):
         parsed = parse()
     if type(disp) == type(""):
         fmt, args = Format(disp, parsed)
-        print fmt % args
+        print(fmt % args)
     elif disp is not None:
         disp(parsed)
     return True
@@ -396,7 +397,7 @@ def usage(prog, exit_stat=0):
 
 try:
     opts, args = getopt.getopt(sys.argv[1:], 'ho', ['help', 'offsets'])
-except:
+except getopt.GetoptError:
     usage(sys.argv[0], 1)
 
 if len(args) == 0:

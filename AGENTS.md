@@ -12,13 +12,15 @@ make
 make test
 ```
 
-`make test` runs the G-code-to-X3G golden-file checks for both G-code flavors, then checks the `s3gdump` output. The tests compare generated X3G files, logs, and decompiled command text against fixtures under `src/gpx/tests`. The test target requires `python` and `diff`.
+`make test` runs the decompiler tests and G-code-to-X3G golden-file checks for both G-code flavors, then checks the `s3gdump` output. The tests compare generated X3G files, logs, and decompiled command text against fixtures under `src/gpx/tests`. The test target requires `python3` and `diff`.
+
+To run one decompiler test from the repository root, use `python3 src/gpx/tests/test_decompiler.py DecompilerTest.test_string_commands_and_offsets`.
 
 To run just the `lint` fixture from the configured build directory after building:
 
 ```sh
 ./src/gpx/gpx -I -p -m r2x ../src/gpx/tests/lint.gcode src/gpx/lint.x3g > src/gpx/lint.log 2>&1
-python ../scripts/s3g-decompiler.py src/gpx/lint.x3g > src/gpx/lint.txt 2>&1
+python3 ../scripts/s3g-decompiler.py src/gpx/lint.x3g > src/gpx/lint.txt 2>&1
 diff -b ../src/gpx/tests/lint.x3g src/gpx/lint.x3g
 diff -b ../src/gpx/tests/lint.log src/gpx/lint.log
 diff -b ../src/gpx/tests/lint.txt src/gpx/lint.txt
