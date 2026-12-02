@@ -10,8 +10,8 @@
 # install the cross-compilers, archive tool, and Autotools macros:
 # sudo apt install mingw-w64 zip gettext
 
-# Also, gpx needs to be installed on the machine you're running this script on
-# ie after building the linux version: sudo make install
+# The Linux build's machines utility is used to generate configuration files
+# for all three distributions; it does not need to be installed.
 
 set -e
 shopt -s nullglob
@@ -31,10 +31,11 @@ mkdir -p build
 cd build
 mkdir -p linux
 cd linux
-../../configure --enable-maintainer-mode $args
+../../configure --enable-maintainer-mode
+make clean
 make 
 make test
-make install
+export PATH="$(pwd)/src/utils:$PATH"
 make bdist
 move_archive 'gpx*.tar.gz'
 cd ..
@@ -55,6 +56,7 @@ for plat in "win32" "win64"; do
     esac
     echo "Calling configure"
     ../../configure --enable-maintainer-mode $args
+    make clean
     make
     make bdist
     move_archive 'gpx*.zip'
